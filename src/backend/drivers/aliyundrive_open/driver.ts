@@ -93,6 +93,7 @@ export class AliyundriveOpen implements StorageDriver {
     const parentPath = "/" + parts.join("/")
     const parentId = await this.resolveFileId(parentPath)
     await this.client.mkdir(parentId, name)
+    this.invalidatePathCache(physicalPath)
   }
 
   async rename(
@@ -102,6 +103,10 @@ export class AliyundriveOpen implements StorageDriver {
   ): Promise<void> {
     const fileId = await this.resolveFileId(physicalPath)
     await this.client.rename(fileId, newName)
+    const parts = physicalPath.split("/").filter(Boolean)
+    parts.pop()
+    this.invalidatePathCache(physicalPath)
+    this.invalidatePathCache([...parts, newName].join("/"))
   }
 
   async remove(
@@ -111,6 +116,7 @@ export class AliyundriveOpen implements StorageDriver {
   ): Promise<void> {
     const fileId = await this.resolveFileId(physicalPath)
     await this.client.remove(fileId)
+    this.invalidatePathCache(physicalPath)
   }
 
   async move(
@@ -118,11 +124,13 @@ export class AliyundriveOpen implements StorageDriver {
     dstDir: string,
     _names: string[],
     srcPhysical: string,
-    _dstPhysical: string,
+    dstPhysical: string,
   ): Promise<void> {
     const fileId = await this.resolveFileId(srcPhysical)
     const dstId = await this.resolveFileId(dstDir)
     await this.client.move(fileId, dstId)
+    this.invalidatePathCache(srcPhysical)
+    this.invalidatePathCache(dstPhysical)
   }
 
   async copy(
@@ -130,11 +138,12 @@ export class AliyundriveOpen implements StorageDriver {
     dstDir: string,
     _names: string[],
     srcPhysical: string,
-    _dstPhysical: string,
+    dstPhysical: string,
   ): Promise<void> {
     const fileId = await this.resolveFileId(srcPhysical)
     const dstId = await this.resolveFileId(dstDir)
     await this.client.copy(fileId, dstId)
+    this.invalidatePathCache(dstPhysical)
   }
 
   readonly rapidHashAlgos = ["sha1"]
@@ -269,11 +278,22 @@ export class AliyundriveOpen implements StorageDriver {
       await this.client.remove(old.file_id)
     }
     await this.client.rename(uploadedId, name)
-    this.pathFileIdCache.delete(physicalPath.replace(/^\/+/, ""))
+    this.invalidatePathCache(physicalPath)
   }
 
   private makeTempName(): string {
     return `.ol-tmp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+  }
+
+  /** 目录被增删改后清掉该路径及其子路径的 file_id 缓存，避免指向已失效的 id */
+  private invalidatePathCache(physicalPath: string): void {
+    const clean = physicalPath.split("/").filter(Boolean).join("/")
+    if (!clean) return
+    this.pathFileIdCache.delete(clean)
+    const prefix = clean + "/"
+    for (const key of [...this.pathFileIdCache.keys()]) {
+      if (key.startsWith(prefix)) this.pathFileIdCache.delete(key)
+    }
   }
 
   private async resolveFileId(physicalPath: string): Promise<string> {

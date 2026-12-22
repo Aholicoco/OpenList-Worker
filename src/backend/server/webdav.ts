@@ -51,6 +51,18 @@ import { appendDownloadSignToRawUrl } from "../pkg/sign"
 
 export const webdavRouter = new Hono()
 
+/** 读取 WebDAV 路径对应的条目；不存在（not found）返回 null，其它错误照常抛出 */
+const webdavItemOrNull = async (path: string, ctx: any) => {
+  try {
+    const res = await getItem(path, ctx)
+    return res?.item ?? null
+  } catch (e: any) {
+    const msg = safeErrorMessage(e).toLowerCase()
+    if (msg.includes("not found") || msg.includes("notfound")) return null
+    throw e
+  }
+}
+
 const getStorageRequestContext = (c: any) => {
   try {
     const executionCtx = c.executionCtx
@@ -407,6 +419,14 @@ webdavRouter.all("/*", async (c) => {
         if (await deniedByMetaWrite(c, user, splitPath(actualPath).dir, true)) {
           return metaForbidden(c)
         }
+        // RFC 4918 9.3.1（对齐 Go handleMkcol）：
+        // 目标已存在 → 405（gowebdav 会把 405 当作成功）；父目录不存在 → 409，
+        // gowebdav 的 MkdirAll 依赖 409 才会逐级创建目录。
+        const target = await webdavItemOrNull(actualPath, ctx)
+        if (target) return c.text("Method Not Allowed", 405)
+        const parentPath = splitPath(actualPath).dir
+        const parent = await webdavItemOrNull(parentPath, ctx)
+        if (!parent || !parent.is_dir) return c.text("Conflict", 409)
         await makeDirectory(actualPath, ctx)
         return c.body(null, 201)
       }

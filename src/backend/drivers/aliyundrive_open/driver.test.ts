@@ -139,6 +139,19 @@ test("put keeps temp file when final rename fails", async () => {
   assert.ok(!files.some((f) => f.file_id === "old-1"))
 })
 
+test("remove() invalidates cached path mappings", async () => {
+  const { driver, files } = setup()
+  files.push({ file_id: "dir-1", name: "dir", type: "folder" })
+  const cache = (driver as any).pathFileIdCache as Map<string, string>
+  cache.set("dir", "dir-1")
+  cache.set("dir/sub", "sub-1")
+
+  await driver.remove("/dir", "/dir", ["dir"])
+
+  assert.equal(cache.has("dir"), false)
+  assert.equal(cache.has("dir/sub"), false)
+})
+
 test("remove() trashes files via the /recyclebin/trash endpoint", async () => {
   const client = new AliyunOpenClient({
     refresh_token: "dummy",
