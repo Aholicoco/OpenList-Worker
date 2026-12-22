@@ -28,6 +28,15 @@
     "run_worker_first": ["/", "/index.html"]
   },
 
+  // D1 数据库绑定（DB_FORMAT 保持 map，与已有数据格式一致）
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "openlist",
+      "database_id": "ffb4bb2a-184e-4827-83a2-ff46c6574dca"
+    }
+  ],
+
   // ===========================================================================
   // 普通环境变量（非敏感）
   // 注意：vars 会在每次 wrangler deploy 时被本文件覆盖（Secrets 不会）。
