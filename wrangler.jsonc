@@ -32,7 +32,7 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "openlist",
+      "database_name": "openlist-data-base",
       "database_id": "ffb4bb2a-184e-4827-83a2-ff46c6574dca"
     }
   ],
